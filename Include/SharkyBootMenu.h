@@ -3,15 +3,14 @@
 // framebuffer renderer for Xiaomi Pad 6S Pro 12.4 (sheng / SM8550, 3048x2032).
 //
 // Features:
-//   - Matte obsidian-charcoal monochrome anime studio wallpaper (762x508
-//     Bayer-dithered RGB565 in SharkyBootMenuBg.h) with smooth Q8.8 bilinear
-//     aspect-cover upscaling.
+//   - Flat obsidian-charcoal RGB565 background (762x508 in
+//     SharkyBootMenuBg.h) with smooth Q8.8 bilinear aspect-cover upscaling;
+//     no wallpaper illustration, creator avatar or signature.
 //   - True real-time integer frosted-glass cards (8-tap isotropic backdrop
 //     blur + translucent smoked-charcoal glass tint + luminous silver-white
 //     selection border & soft white outer halo).
-//   - Top creator IP header bar: circular avatar (SharkyBootMenuBrand.h) +
-//     brand name ("幻梦OuO") on top-left; live RTC HH:MM clock + minimalist
-//     vector status icons on top-right.
+//   - Top header bar: live RTC HH:MM clock + minimalist vector status icons
+//     on top-right; creator avatar and brand text intentionally omitted.
 //   - Center title with flanking 4-point star sparkles and tapered silver lines,
 //     plus floating live RAM / Storage / SM8550 hardware telemetry line.
 //   - Stacked wide glassmorphic OS cards with native vector Windows 11 /
@@ -27,7 +26,6 @@
 #define SHARKY_BOOT_MENU_H
 
 #include "SharkyBootMenuFont.h"
-#include "SharkyBootMenuBrand.h"
 #include "SharkyBootMenuBg.h"
 
 #define SHARKY_MENU_ITEM_COUNT  2u  /* Legacy default count */
@@ -115,7 +113,6 @@ typedef struct {
 typedef struct {
   sharky_u32             LangEn;        /* 0 = zh-CN, 1 = en-US */
   sharky_u32             KeyboardReady; /* 1 when WN8030 magnetic keyboard cover is active */
-  char                   BrandName[48];
   char                   ClockText[16]; /* Optional "HH:MM" top-right RTC clock */
   char                   Title[SHARKY_MENU_TEXT_MAX];
   char                   HwInfo[SHARKY_MENU_TEXT_MAX];
@@ -502,7 +499,7 @@ SharkyCos1000Q10 (sharky_u32 Angle1000)
   return SharkySin1000Q10 ((Angle1000 + 250u) % 1000u);
 }
 
-/* ---------- Starry-Night Wallpaper Sampling & Frosted-Glass Blur ---------- */
+/* ---------- Flat Dark Background Sampling & Frosted-Glass Blur ---------- */
 
 /* Compute aspect-cover Q8.8 source coordinates in gSharkyBgPixels for screen pixel (Px, Py). */
 static inline void
@@ -611,7 +608,7 @@ SharkySampleBgGlass256 (sharky_i32 U256, sharky_i32 V256)
   return (R << 16) | (G << 8) | B;
 }
 
-/* Fill an arbitrary screen rectangle with exact bilinear-upscaled starry-night wallpaper pixels. */
+/* Fill an arbitrary screen rectangle with exact bilinear-upscaled background pixels. */
 static inline void
 SharkyFillBgRect (const SHARKY_FB *Fb, sharky_i32 X, sharky_i32 Y, sharky_i32 W, sharky_i32 H)
 {
@@ -1842,87 +1839,6 @@ SharkyDrawVectorIcon (
   }
 }
 
-/* ---------- Brand Avatar (RGB565 + Analytical Circular SDF) ---------- */
-
-static inline void
-SharkyDrawBrandAvatar (
-  const SHARKY_FB *Fb,
-  sharky_i32       X,
-  sharky_i32       Y,
-  sharky_i32       Diam,
-  sharky_u32       ScaleNum,
-  sharky_u32       ScaleDen
-  )
-{
-  if (Fb == NULL || Fb->Pixels == NULL || Diam < 16) {
-    return;
-  }
-  sharky_i64 Cx256 = ((sharky_i64)X * 2 + (sharky_i64)Diam) << 7;
-  sharky_i64 Cy256 = ((sharky_i64)Y * 2 + (sharky_i64)Diam) << 7;
-  sharky_i64 Rad256 = (sharky_i64)Diam << 7;
-  sharky_i64 RimW256 = SharkyScaleI32 (3 * 256, ScaleNum, ScaleDen);
-  if (RimW256 < 320) { RimW256 = 320; }
-  sharky_i64 HaloW256 = SharkyScaleI32 (5 * 256, ScaleNum, ScaleDen);
-  sharky_i32 Pad = (sharky_i32)((HaloW256 >> 8) + 3);
-
-  sharky_i32 X0 = X - Pad, Y0 = Y - Pad, X1 = X + Diam + Pad, Y1 = Y + Diam + Pad;
-  if (X0 < 0) { X0 = 0; }
-  if (Y0 < 0) { Y0 = 0; }
-  if (X1 > (sharky_i32)Fb->Width)  { X1 = (sharky_i32)Fb->Width; }
-  if (Y1 > (sharky_i32)Fb->Height) { Y1 = (sharky_i32)Fb->Height; }
-
-  const sharky_u32 SrcSz = SHARKY_BRAND_AVATAR_SIZE;
-  for (sharky_i32 Py = Y0; Py < Y1; Py++) {
-    sharky_u32 *Row = Fb->Pixels + (sharky_usize)Py * (sharky_usize)Fb->Stride;
-    sharky_i64 Dy = (((sharky_i64)Py << 8) + 128) - Cy256;
-    sharky_i64 Sy256 = 0;
-    if (Py >= Y && Py < Y + Diam) {
-      Sy256 = (((sharky_i64)(Py - Y) * (sharky_i64)(SrcSz - 1u)) << 8) / (sharky_i64)(Diam - 1);
-    }
-    sharky_u32 Sy0 = (sharky_u32)(Sy256 >> 8);
-    if (Sy0 >= SrcSz) { Sy0 = SrcSz - 1u; }
-    sharky_u32 Sy1 = (Sy0 + 1u < SrcSz) ? (Sy0 + 1u) : (SrcSz - 1u);
-    sharky_u32 Fy  = (sharky_u32)(Sy256 & 0xFF);
-    for (sharky_i32 Px = X0; Px < X1; Px++) {
-      sharky_i64 Dx = (((sharky_i64)Px << 8) + 128) - Cx256;
-      sharky_i64 Dist = (sharky_i64)SharkyISqrt64 ((sharky_u64)(Dx * Dx) + (sharky_u64)(Dy * Dy)) - Rad256;
-      if (Dist > HaloW256 + 256) { continue; }
-      sharky_u32 Col = Row[Px];
-      if (Dist > 0 && HaloW256 > 0) {
-        sharky_i64 HaloCov = ((HaloW256 - Dist) * 56) / HaloW256;
-        if (HaloCov > 0) {
-          if (HaloCov > 56) { HaloCov = 56; }
-          Col = SharkyBlendRgb (Fb->Format, Col, 0xC8CCD4u, (sharky_u32)HaloCov);
-        }
-      }
-      sharky_i32 OuterCov = SharkyClampCov255 (Dist);
-      if (OuterCov > 0) {
-        Col = SharkyBlendRgb (Fb->Format, Col, 0xDCDEE4u, (sharky_u32)OuterCov);
-        sharky_i32 InnerCov = SharkyClampCov255 (Dist + RimW256);
-        if (InnerCov > 0 && Px >= X && Px < X + Diam && Py >= Y && Py < Y + Diam) {
-          sharky_i64 Sx256 = (((sharky_i64)(Px - X) * (sharky_i64)(SrcSz - 1u)) << 8) / (sharky_i64)(Diam - 1);
-          sharky_u32 Sx0 = (sharky_u32)(Sx256 >> 8);
-          if (Sx0 >= SrcSz) { Sx0 = SrcSz - 1u; }
-          sharky_u32 Sx1 = (Sx0 + 1u < SrcSz) ? (Sx0 + 1u) : (SrcSz - 1u);
-          sharky_u32 Fx  = (sharky_u32)(Sx256 & 0xFF);
-          sharky_u32 C00 = SharkyUnpackRgb565 (gSharkyBrandAvatar[Sy0 * SrcSz + Sx0]);
-          sharky_u32 C10 = SharkyUnpackRgb565 (gSharkyBrandAvatar[Sy0 * SrcSz + Sx1]);
-          sharky_u32 C01 = SharkyUnpackRgb565 (gSharkyBrandAvatar[Sy1 * SrcSz + Sx0]);
-          sharky_u32 C11 = SharkyUnpackRgb565 (gSharkyBrandAvatar[Sy1 * SrcSz + Sx1]);
-          sharky_u32 R = ((((C00 >> 16) & 0xFFu) * (256u - Fx) + ((C10 >> 16) & 0xFFu) * Fx) * (256u - Fy) +
-                          (((C01 >> 16) & 0xFFu) * (256u - Fx) + ((C11 >> 16) & 0xFFu) * Fx) * Fy + 32768u) >> 16;
-          sharky_u32 G = ((((C00 >> 8) & 0xFFu)  * (256u - Fx) + ((C10 >> 8) & 0xFFu)  * Fx) * (256u - Fy) +
-                          (((C01 >> 8) & 0xFFu)  * (256u - Fx) + ((C11 >> 8) & 0xFFu)  * Fx) * Fy + 32768u) >> 16;
-          sharky_u32 B = (((C00 & 0xFFu)         * (256u - Fx) + (C10 & 0xFFu)         * Fx) * (256u - Fy) +
-                          ((C01 & 0xFFu)         * (256u - Fx) + (C11 & 0xFFu)         * Fx) * Fy + 32768u) >> 16;
-          Col = SharkyBlendRgb (Fb->Format, Col, (R << 16) | (G << 8) | B, (sharky_u32)InnerCov);
-        }
-      }
-      Row[Px] = Col;
-    }
-  }
-}
-
 /* ---------- Circular Countdown Progress Ring + Split Inline Status ---------- */
 
 static inline void
@@ -2183,7 +2099,6 @@ SharkyInitMenuSpec (SHARKY_MENU_SPEC *Spec, sharky_u32 LangEn)
   Spec->LangEn = LangEn ? 1u : 0u;
   Spec->KeyboardReady = 0u;
   Spec->ItemCount = 0u;
-  SharkyCopyUtf8 (Spec->BrandName, sizeof (Spec->BrandName), "幻梦OuO");
   Spec->ClockText[0] = '\0';
   if (Spec->LangEn) {
     SharkyCopyUtf8 (Spec->Title, sizeof (Spec->Title), "Select Operating System");
@@ -2288,7 +2203,7 @@ SharkyComputeLayoutRich (
   Out->ScaleNum = ScaleNum;
   Out->ScaleDen = ScaleDen;
 
-  /* 1. Top Header Bar (Avatar + 幻梦OuO on top-left; Clock + icons on top-right) */
+  /* 1. Top Header Bar (clock + icons on top-right; no creator branding) */
   sharky_i32 MarginX  = SharkyScaleI32 (96, ScaleNum, ScaleDen);
   sharky_i32 TopBarY  = SharkyScaleI32 (68, ScaleNum, ScaleDen);
   sharky_i32 AvatarSz = SharkyScaleI32 (92, ScaleNum, ScaleDen);
@@ -2848,7 +2763,7 @@ SharkyMenuUpdateHairline (
   SharkyMenuUpdateCountdown (Fb, L, ProgressPermille, NULL, SHARKY_COL_STATUS_TX, OutDirtyRect);
 }
 
-/* Full-screen render of the starry-night frosted-glass 幻梦OuO boot menu. */
+/* Full-screen render of the flat-dark frosted-glass Sharky boot menu. */
 static inline void
 SharkyMenuRenderRich (
   const SHARKY_FB        *Fb,
@@ -2868,20 +2783,12 @@ SharkyMenuRenderRich (
   SHARKY_MENU_LAYOUT *L = (OutLayout != NULL) ? OutLayout : &Local;
   SharkyComputeLayoutRich (Fb->Width, Fb->Height, Spec, L);
 
-  /* 1. Render full-screen starry-night alpine mountain lake wallpaper */
+  /* 1. Render full-screen flat dark background (no illustration) */
   SharkyFillBgRect (Fb, 0, 0, (sharky_i32)Fb->Width, (sharky_i32)Fb->Height);
 
-  /* 2. Top Header Bar: top-left Avatar + "幻梦OuO", top-right Clock + divider + minimalist icons */
+  /* 2. Top Header Bar: top-right Clock + divider + minimalist icons only */
   {
     sharky_i32 TopCy = L->AvatarRect.Y + L->AvatarRect.H / 2;
-    SharkyDrawBrandAvatar (Fb, L->AvatarRect.X, L->AvatarRect.Y, L->AvatarRect.W, L->ScaleNum, L->ScaleDen);
-    if (L->Spec.BrandName[0] != '\0') {
-      sharky_i32 BrandX = L->AvatarRect.X + L->AvatarRect.W + SharkyScaleI32 (26, L->ScaleNum, L->ScaleDen);
-      (void)SharkyDrawUtf8Text (Fb, &gSharkyFontLg, L->Spec.BrandName, BrandX, TopCy,
-                                SharkyScaleI32 (640, L->ScaleNum, L->ScaleDen), 0u,
-                                (L->ScaleNum * 54u) / 100u, L->ScaleDen, 0xF5F6F8u);
-    }
-
     sharky_i32 RightEdge = L->TopBarRect.X + L->TopBarRect.W;
     sharky_i32 IconSz    = SharkyScaleI32 (38, L->ScaleNum, L->ScaleDen);
     sharky_i32 GearCx    = RightEdge - IconSz / 2;

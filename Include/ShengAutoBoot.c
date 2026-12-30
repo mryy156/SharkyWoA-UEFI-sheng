@@ -2189,7 +2189,7 @@ Done:
 }
 
 /* Direct macOS 27.3 handoff via DarwinBoot (gUniXNULoaderProtocolGuid):
- *   - ZERO second boot menu (stays inside 幻梦OuO starry-night boot manager)
+ *   - ZERO second boot menu (stays inside the Sharky boot manager)
  *   - NEVER invokes ShengWindowsPrep (apps_smmu, PCIe0, WCN7850, USB3 stay clean)
  *   - NEVER signals ReadyToBoot (KernelErrataPatcherLib stays completely dormant)
  *   - DarwinBoot quiesces UFSHCI, detaches UFS SID 0x0060, and arms uefi-watchdog=1 pre-EBS */
@@ -2518,18 +2518,17 @@ ShengTryBootFromAllFs (VOID)
                   } else {
                     SharkyCopyLabel (MIt->Label, sizeof (MIt->Label), "macOS 27.3");
                   }
-                  /* Dedicated "macos" partition when present, otherwise the userdata macOS lives in. */
-                  UINT32 UdGib = ShengBytesToGiBRounded (
-                                   (Hw.MacOsPartBytes > 0ULL) ? Hw.MacOsPartBytes : Hw.UserdataBytes);
-                  if (UdGib > 0U) {
+                  /* Show the hardware-detected RAM here: a partition size labelled
+                   * "APFS" was easily mistaken for the device's RAM capacity. */
+                  if (Hw.RamGb > 0U) {
                     if (Cfg.Lang == SHARKY_LANG_EN) {
-                      AsciiSPrint (MIt->Subtitle, sizeof (MIt->Subtitle), "Apple Silicon · %u GB APFS", UdGib);
+                      AsciiSPrint (MIt->Subtitle, sizeof (MIt->Subtitle), "Apple Silicon · %u GB RAM", Hw.RamGb);
                     } else {
-                      AsciiSPrint (MIt->Subtitle, sizeof (MIt->Subtitle), "苹果桌面系统 · %u GB APFS", UdGib);
+                      AsciiSPrint (MIt->Subtitle, sizeof (MIt->Subtitle), "苹果桌面系统 · %u GB 内存", Hw.RamGb);
                     }
                   } else {
                     SharkyCopyUtf8 (MIt->Subtitle, sizeof (MIt->Subtitle),
-                      (Cfg.Lang == SHARKY_LANG_EN) ? "Apple Silicon · APFS" : "苹果桌面系统 · APFS");
+                      (Cfg.Lang == SHARKY_LANG_EN) ? "Apple Silicon" : "苹果桌面系统");
                   }
                   DEBUG ((DEBUG_ERROR, "[MACOS] Discovered '%a' kernel=%a initrd=%a on FS[%u]\n",
                           MIt->Label, Cand->KernelPath, Cand->InitrdPath, (UINT32)I));
